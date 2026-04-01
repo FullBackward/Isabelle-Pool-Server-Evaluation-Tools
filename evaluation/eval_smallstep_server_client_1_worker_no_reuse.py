@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import platform
@@ -13,7 +14,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
 
-import requests
+import httpx
+from client.async_client import IsabelleGymAsyncClient
 
 
 THEORY_RE = re.compile(r'(?ms)^[ \t]*theory\s+(?:"([^"\n]+)"|([A-Za-z0-9_\'.-]+))')
@@ -22,16 +24,13 @@ END_RE = re.compile(r"\bend\s*$")
 IMPORTS_RE = re.compile(r"(?s)\bimports\b(.*?)\bbegin\b")
 IMPORT_TOKEN_RE = re.compile(r'"[^"]+"|[A-Za-z_][A-Za-z0-9_./-]*')
 
-# Broader command starters so theorem/proof text can be stepped command-by-command.
 COMMAND_STARTERS = tuple(
     sorted(
         {
-            # document / structure
             "chapter", "section", "subsection", "subsubsection", "subsubsubsection",
             "paragraph", "subparagraph", "text", "text_raw",
             "context", "locale", "interpretation", "sublocale", "experiment",
             "bundle", "unbundle", "include", "including", "notepad", "named_theorems",
-            # theory / declarations
             "lemma", "theorem", "corollary", "proposition", "schematic_goal",
             "definition", "abbreviation", "lemmas", "fun", "function", "primrec",
             "inductive", "inductive_set", "coinductive", "datatype", "codatatype",
@@ -45,14 +44,12 @@ COMMAND_STARTERS = tuple(
             "term", "typ", "thm", "prop", "value", "values",
             "print_statement", "find_theorems", "print_theorems",
             "ML", "ML_file", "SML_export", "setup", "method_setup",
-            # proof commands
             "proof", "qed", "by", "done", "oops", "sorry", "next",
             "fix", "assume", "presume", "case", "note", "let", "write",
             "have", "show", "thus", "hence", "obtain", "guess", "define",
             "then", "from", "with", "using", "unfolding", "supply",
             "moreover", "ultimately", "also", "finally",
             "apply", "apply_end", "subgoal", "defer", "prefer", "back",
-            # structural terminator inside nested contexts
             "end",
         },
         key=lambda s: (-len(s), s),
@@ -124,8 +121,7 @@ def extract_theory_name(text: str) -> Optional[str]:
 
 
 def determine_theory_name(thy_file: Path, text: str) -> str:
-    declared = extract_theory_name(text)
-    return declared if declared is not None else thy_file.stem
+    return extract_theory_name(text) or thy_file.stem
 
 
 def split_theory(text: str) -> tuple[str, str, str]:
@@ -175,7 +171,6 @@ def percentile(values: list[float], p: float) -> Optional[float]:
         return min(values)
     if p >= 100:
         return max(values)
-
     xs = sorted(values)
     rank = (len(xs) - 1) * (p / 100.0)
     lo = math.floor(rank)
@@ -310,10 +305,6 @@ def _line_starter_keyword(stripped: str) -> Optional[str]:
 
 
 def split_commands(body_text: str) -> list[str]:
-    """
-    Split a theory body into smaller Isabelle commands. Safe w.r.t. comments,
-    cartouches, and strings, so keywords inside text/cartouches do not split.
-    """
     text = body_text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         return []
@@ -344,15 +335,193 @@ def split_commands(body_text: str) -> list[str]:
     return commands
 
 
-def main() -> None:
+async def run_theory(
+    client: IsabelleGymAsyncClient,
+    thy_file: Path,
+    *,
+    field: str,
+    timeout: float,
+    print_steps: bool,
+) -> TheoryResult:
+    text = thy_file.read_text(encoding="utf-8")
+    theory_name = determine_theory_name(thy_file, text)
+    imports = extract_imports(text)
+    header, body, end_kw = split_theory(text)
+    commands = split_commands(body)
+    command_stream = [("header", header)] + [("body", c + "\n") for c in commands] + [("end", end_kw)]
+
+    theory_wall_t0 = time.perf_counter()
+    step_results: list[StepResult] = []
+    completed_all_commands = False
+    reached_end_command = False
+    warnings_ignored = 0
+    startup = 0.0
+    startup_error = None
+    api_execution_total = 0.0
+    saw_api_execution = False
+    session_id: Optional[str] = None
+
+    try:
+        t0 = time.perf_counter()
+        session_payload = await client.create_session(imports, field)
+        session_id = session_payload["session_id"]
+        await client.enter_theory(session_id, theory_name)
+        startup = time.perf_counter() - t0
+
+        for idx, (kind, command) in enumerate(command_stream):
+            if kind == "end":
+                reached_end_command = True
+
+            t1 = time.perf_counter()
+            status_code = 200
+            warning = None
+            warning_ignored = False
+
+            try:
+                data = await client.execute_command(session_id, command, timeout=timeout)
+                elapsed = time.perf_counter() - t1
+
+                execution_time = normalize_execution_time(data.get("execution_time"))
+                if execution_time is not None:
+                    api_execution_total += execution_time
+                    saw_api_execution = True
+
+                accepted = bool(data.get("success", False))
+                raw_error = data.get("error")
+                subgoals = list(data.get("subgoals", []) or [])
+
+                if not accepted and is_warning_message(raw_error):
+                    accepted = True
+                    warning = raw_error
+                    warning_ignored = True
+                    raw_error = None
+                    warnings_ignored += 1
+
+                err = raw_error
+                exc_cls = None
+
+            except httpx.HTTPStatusError as exc:
+                elapsed = time.perf_counter() - t1
+                accepted = False
+                err = exc.response.text
+                subgoals = []
+                execution_time = None
+                exc_cls = exc.__class__.__name__
+                status_code = exc.response.status_code
+            except Exception as exc:  # noqa: BLE001
+                elapsed = time.perf_counter() - t1
+                accepted = False
+                err = str(exc)
+                subgoals = []
+                execution_time = None
+                exc_cls = exc.__class__.__name__
+                status_code = None
+
+            step_results.append(
+                StepResult(
+                    step_kind=kind,
+                    command=command.rstrip("\n"),
+                    preview=preview(command),
+                    accepted=accepted,
+                    elapsed_sec=elapsed,
+                    execution_time_sec=execution_time,
+                    open_subgoals=len(subgoals),
+                    subgoals=subgoals,
+                    error=err,
+                    warning=warning,
+                    warning_ignored=warning_ignored,
+                    response_status_code=status_code,
+                    exception_class=exc_cls,
+                    step_index=idx,
+                )
+            )
+
+            if print_steps:
+                msg = f"[{theory_name}] step={idx} kind={kind} accepted={accepted} preview={preview(command)}"
+                if warning_ignored:
+                    msg += " [warning ignored]"
+                print(msg)
+                if err:
+                    print(f"  command_error={err.splitlines()[0]}")
+                if warning:
+                    print(f"  warning={warning.splitlines()[0]}")
+                if subgoals:
+                    print(f"  open_subgoals={len(subgoals)}")
+
+            if not accepted:
+                break
+        else:
+            completed_all_commands = True
+
+    except Exception as exc:  # noqa: BLE001
+        startup_error = str(exc)
+        if not step_results:
+            step_results.append(
+                StepResult(
+                    step_kind="startup",
+                    command=theory_name,
+                    preview=preview(theory_name),
+                    accepted=False,
+                    elapsed_sec=0.0,
+                    execution_time_sec=None,
+                    open_subgoals=0,
+                    subgoals=[],
+                    error=str(exc),
+                    warning=None,
+                    warning_ignored=False,
+                    response_status_code=None,
+                    exception_class=exc.__class__.__name__,
+                    step_index=-1,
+                )
+            )
+    finally:
+        if session_id is not None:
+            try:
+                await client.close_session(session_id)
+            except Exception:
+                pass
+
+    ok = completed_all_commands and all(s.accepted for s in step_results)
+    theory_wall = time.perf_counter() - theory_wall_t0
+    api_execution_time_sec = api_execution_total if saw_api_execution else None
+    client_overhead_sec = (
+        max(0.0, theory_wall - api_execution_total)
+        if saw_api_execution
+        else None
+    )
+    last = step_results[-1] if step_results else None
+
+    return TheoryResult(
+        file=str(thy_file),
+        theory_name=theory_name,
+        imports=imports,
+        startup_sec=startup,
+        wall_time_sec=theory_wall,
+        api_execution_time_sec=api_execution_time_sec,
+        client_overhead_sec=client_overhead_sec,
+        ok=ok,
+        total_steps=len(step_results),
+        accepted_steps=sum(1 for s in step_results if s.accepted),
+        expected_steps=len(command_stream),
+        completed_all_commands=completed_all_commands,
+        reached_end_command=reached_end_command,
+        warnings_ignored=warnings_ignored,
+        last_recorded_step_kind=(last.step_kind if last else None),
+        last_recorded_preview=(last.preview if last else None),
+        startup_error=startup_error,
+        steps=step_results,
+    )
+
+
+async def amain() -> None:
     ap = argparse.ArgumentParser(
-        description="Stepwise benchmark via the IsabelleGym server, aligned with the local stepwise evaluator."
+        description="Stepwise benchmark via the importable async client, one worker and no session reuse."
     )
     ap.add_argument("--corpus", required=True, type=Path)
     ap.add_argument("--server", default="http://localhost:8000")
-    ap.add_argument("--timeout", type=int, default=300)
-    ap.add_argument("--field", default="HOL-Analysis")
-    ap.add_argument("--output", type=Path, default=Path("smallstep_server_stepwise_aligned.json"))
+    ap.add_argument("--timeout", type=int, default=1200)
+    ap.add_argument("--field", default="HOL")
+    ap.add_argument("--output", type=Path, default=Path("smallstep_server_client_stepwise.json"))
     ap.add_argument("--print-steps", action="store_true", help="Print each command, acceptance, and any ignored warning")
     args = ap.parse_args()
 
@@ -360,195 +529,20 @@ def main() -> None:
     if not files:
         raise FileNotFoundError(f"No .thy files found in {args.corpus}")
 
-    base = args.server.rstrip("/")
-    session = requests.Session()
     results: list[TheoryResult] = []
-
     batch_wall_t0 = time.perf_counter()
     batch_python_cpu_t0 = time.process_time()
 
-    try:
+    async with IsabelleGymAsyncClient(base_url=args.server, timeout=float(args.timeout)) as client:
         for thy_file in files:
-            text = thy_file.read_text(encoding="utf-8")
-            theory_name = determine_theory_name(thy_file, text)
-            imports = extract_imports(text)
-            header, body, end_kw = split_theory(text)
-            commands = split_commands(body)
-            command_stream = [("header", header)] + [("body", c + "\n") for c in commands] + [("end", end_kw)]
-
-            theory_wall_t0 = time.perf_counter()
-            step_results: list[StepResult] = []
-            completed_all_commands = False
-            reached_end_command = False
-            warnings_ignored = 0
-            startup = 0.0
-            startup_error = None
-            api_execution_total = 0.0
-            saw_api_execution = False
-            session_id = None
-
-            try:
-                t0 = time.perf_counter()
-                resp = session.post(
-                    f"{base}/api/v1/sessions",
-                    json={"theories": imports, "field": args.field},
-                    timeout=args.timeout,
-                )
-                resp.raise_for_status()
-                session_id = resp.json()["session_id"]
-
-                enter_resp = session.post(
-                    f"{base}/api/v1/sessions/{session_id}/enter_theory/{theory_name}",
-                    timeout=args.timeout,
-                )
-                enter_resp.raise_for_status()
-                startup = time.perf_counter() - t0
-
-                for idx, (kind, command) in enumerate(command_stream):
-                    if kind == "end":
-                        reached_end_command = True
-
-                    t1 = time.perf_counter()
-                    status_code = None
-                    warning = None
-                    warning_ignored = False
-
-                    try:
-                        resp = session.post(
-                            f"{base}/api/v1/sessions/{session_id}/commands",
-                            json={"command": command, "timeout": args.timeout},
-                            timeout=args.timeout,
-                        )
-                        status_code = resp.status_code
-                        resp.raise_for_status()
-                        data = resp.json()
-                        elapsed = time.perf_counter() - t1
-
-                        execution_time = normalize_execution_time(data.get("execution_time"))
-                        if execution_time is not None:
-                            api_execution_total += execution_time
-                            saw_api_execution = True
-
-                        accepted = bool(data.get("success", False))
-                        raw_error = data.get("error")
-                        subgoals = list(data.get("subgoals", []) or [])
-
-                        if not accepted and is_warning_message(raw_error):
-                            accepted = True
-                            warning = raw_error
-                            warning_ignored = True
-                            raw_error = None
-                            warnings_ignored += 1
-
-                        err = raw_error
-                        exc_cls = None
-
-                    except Exception as exc:  # noqa: BLE001
-                        elapsed = time.perf_counter() - t1
-                        accepted = False
-                        err = str(exc)
-                        subgoals = []
-                        execution_time = None
-                        exc_cls = exc.__class__.__name__
-
-                    step_results.append(
-                        StepResult(
-                            step_kind=kind,
-                            command=command.rstrip("\n"),
-                            preview=preview(command),
-                            accepted=accepted,
-                            elapsed_sec=elapsed,
-                            execution_time_sec=execution_time,
-                            open_subgoals=len(subgoals),
-                            subgoals=subgoals,
-                            error=err,
-                            warning=warning,
-                            warning_ignored=warning_ignored,
-                            response_status_code=status_code,
-                            exception_class=exc_cls,
-                            step_index=idx,
-                        )
-                    )
-
-                    if args.print_steps:
-                        msg = f"[{theory_name}] step={idx} kind={kind} accepted={accepted} preview={preview(command)}"
-                        if warning_ignored:
-                            msg += " [warning ignored]"
-                        print(msg)
-                        if err:
-                            print(f"  command_error={err.splitlines()[0]}")
-                        if warning:
-                            print(f"  warning={warning.splitlines()[0]}")
-                        if subgoals:
-                            print(f"  open_subgoals={len(subgoals)}")
-
-                    if not accepted:
-                        break
-                else:
-                    completed_all_commands = True
-
-            except Exception as exc:  # noqa: BLE001
-                startup_error = str(exc)
-                if not step_results:
-                    step_results.append(
-                        StepResult(
-                            step_kind="startup",
-                            command=theory_name,
-                            preview=preview(theory_name),
-                            accepted=False,
-                            elapsed_sec=0.0,
-                            execution_time_sec=None,
-                            open_subgoals=0,
-                            subgoals=[],
-                            error=str(exc),
-                            warning=None,
-                            warning_ignored=False,
-                            response_status_code=None,
-                            exception_class=exc.__class__.__name__,
-                            step_index=-1,
-                        )
-                    )
-            finally:
-                if session_id is not None:
-                    try:
-                        session.delete(f"{base}/api/v1/sessions/{session_id}", timeout=args.timeout)
-                    except Exception:
-                        pass
-
-            ok = completed_all_commands and all(s.accepted for s in step_results)
-            theory_wall = time.perf_counter() - theory_wall_t0
-            api_execution_time_sec = api_execution_total if saw_api_execution else None
-            client_overhead_sec = (
-                max(0.0, theory_wall - api_execution_total)
-                if saw_api_execution
-                else None
+            result = await run_theory(
+                client,
+                thy_file,
+                field=args.field,
+                timeout=float(args.timeout),
+                print_steps=args.print_steps,
             )
-            last = step_results[-1] if step_results else None
-
-            results.append(
-                TheoryResult(
-                    file=str(thy_file),
-                    theory_name=theory_name,
-                    imports=imports,
-                    startup_sec=startup,
-                    wall_time_sec=theory_wall,
-                    api_execution_time_sec=api_execution_time_sec,
-                    client_overhead_sec=client_overhead_sec,
-                    ok=ok,
-                    total_steps=len(step_results),
-                    accepted_steps=sum(1 for s in step_results if s.accepted),
-                    expected_steps=len(command_stream),
-                    completed_all_commands=completed_all_commands,
-                    reached_end_command=reached_end_command,
-                    warnings_ignored=warnings_ignored,
-                    last_recorded_step_kind=(last.step_kind if last else None),
-                    last_recorded_preview=(last.preview if last else None),
-                    startup_error=startup_error,
-                    steps=step_results,
-                )
-            )
-    finally:
-        session.close()
+            results.append(result)
 
     total_wall_time_sec = time.perf_counter() - batch_wall_t0
     total_python_cpu_time_sec = time.process_time() - batch_python_cpu_t0
@@ -562,8 +556,8 @@ def main() -> None:
     client_overheads = [r.client_overhead_sec for r in results if r.client_overhead_sec is not None]
 
     summary = {
-        "tool": "isabellegym-server-smallstep",
-        "benchmark_kind": "server_smallstep_verification_benchmark_stepwise_aligned_local",
+        "tool": "isabellegym-async-client-smallstep",
+        "benchmark_kind": "server_smallstep_verification_benchmark_stepwise_client_1_worker_no_reuse",
         "server": args.server,
         "field": args.field,
         "timeout_sec": args.timeout,
@@ -601,7 +595,7 @@ def main() -> None:
             "platform": platform.platform(),
             "machine": platform.machine(),
             "processor": platform.processor(),
-            "requests_version": requests.__version__,
+            "client": "IsabelleGymAsyncClient",
         },
         "results": [
             {
@@ -619,4 +613,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(amain())
