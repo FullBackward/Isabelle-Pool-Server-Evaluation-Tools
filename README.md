@@ -197,10 +197,14 @@ document keywords.
 
 ## Data that is not in the repository
 
-These were never tracked (`.gitignore`); before the split they lived under IPS's `evaluation/`, and
-that folder of the IPS checkout still holds them on the machine where the split was made: the
-corpora (`evaluation/HOL_corpus/`, `evaluation/benchmark/`), `evaluation/qIsabelle/`, the
-MCP-comparison runs (`evaluation/MCP-comparison/runs/`), the memory-scaling and training-metrics
-results (`evaluation/*/results/*`). Copy what a run needs into the same path here. The model API key
-and the I/Q token of the MCP comparison (`evaluation/MCP-comparison/deepseek_api.txt`, `iq_token.txt`)
-are never tracked here either; give the key through the environment (`DEEPSEEK_API_KEY`).
+These were never tracked (`.gitignore`). The published results are in
+[Isabelle-Pool-Server-results](https://github.com/FullBackward/Isabelle-Pool-Server-results): the
+memory-scaling cells, tables and plots (its `results/`, the layout of `evaluation/memory_scaling/results/`) and
+the training-metrics runs on the server (its `training-metrics/`). The rest stays local, in this checkout on the
+machine where the split was made, at the same paths: the corpora (`evaluation/HOL_corpus/`, `evaluation/benchmark/`),
+`evaluation/qIsabelle/` (a copy of an external tool, for an archived benchmark), the MCP-comparison runs
+(`evaluation/MCP-comparison/runs/`) and the local training-metrics smoke runs
+(`evaluation/training_metrics/results/`). Copy what a run needs into the same path in another clone. The model
+API key and the I/Q token of the MCP comparison are never stored in the repository: give the key through the
+environment (`DEEPSEEK_API_KEY`) and the token through `IQ_AUTH_TOKEN` or a local
+`evaluation/MCP-comparison/iq_token.txt` (ignored).
