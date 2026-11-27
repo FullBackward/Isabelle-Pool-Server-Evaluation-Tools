@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from server.app.core.config import Server
 from server.app.main import app
 from tests.eval_runner_world import MCP_CMP, RUNNERS, answer, runner_world
-from tests.test_isolation_round import world  # noqa: F401  pylint: disable=unused-import
+from tests.ips_app_world import world  # noqa: F401  pylint: disable=unused-import
 
 OK = 'theory P imports Main begin\ntheorem t: "True" by simp\nend\n'
 ML_TEXT = 'theory P imports Main begin\nML \\<open>val x = 1\\<close>\ntheorem t: "True" by simp\nend\n'

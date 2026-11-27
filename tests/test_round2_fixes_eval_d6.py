@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server.app.main import app
-from tests.test_isolation_round import world  # noqa: F401  pylint: disable=unused-import
+from tests.ips_app_world import world  # noqa: F401  pylint: disable=unused-import
 
 ROOT = Path(__file__).resolve().parents[1]
 OK_TEXT = 'theory Ta imports Main begin\ntheorem t: "True" by simp\nend\n'

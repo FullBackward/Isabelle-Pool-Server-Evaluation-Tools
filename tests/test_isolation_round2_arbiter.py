@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server.app.main import app
-from tests.test_isolation_round import world  # noqa: F401  pylint: disable=unused-import
+from tests.ips_app_world import world  # noqa: F401  pylint: disable=unused-import
 
 _MCP_CMP = Path(__file__).resolve().parents[1] / "evaluation" / "MCP-comparison"
 OK_TEXT = 'theory P imports Main begin\ntheorem t: "True" by simp\nend\n'
