@@ -18,6 +18,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
+from evaluation.ips_checkout import REPOSITORY, git_head, ips_checkout
+
 from .sampler import Sampler
 from .workload import Workload, insert_after_first_paragraph, with_theory_name
 
@@ -163,16 +165,9 @@ def environment_block(
             ).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             env[key] = None
-    try:
-        env["ips_commit"] = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        env["ips_commit"] = None
+    # the IPS checkout the server runs from, and this repository (the harness)
+    env["ips_commit"] = git_head(ips_checkout(), short=True)
+    env["evaluation_commit"] = git_head(REPOSITORY, short=True)
     try:
         with open("/proc/meminfo", encoding="utf-8") as fh:
             for line in fh:

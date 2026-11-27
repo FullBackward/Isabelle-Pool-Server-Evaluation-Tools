@@ -78,7 +78,7 @@ mcp_servers:
   isabelle_pool_server:
     command: [python, -m, mcp_servers.stepwise.app]
     env:
-      PYTHONPATH: .
+      PYTHONPATH: $IPS_CHECKOUT   # the IPS checkout (evaluation/ips_checkout.py)
       ISABELLE_MCP_GYM_URL: http://localhost:8000
 
   isabelle_pool_server_lsp:
@@ -86,7 +86,7 @@ mcp_servers:
     # runner adds local read_file/write_file tools over a per-attempt workdir.
     command: [python, -m, mcp_servers.lsp.app]
     env:
-      PYTHONPATH: .
+      PYTHONPATH: $IPS_CHECKOUT   # the IPS checkout (evaluation/ips_checkout.py)
       ISABELLE_MCP_LSP_GYM_URL: http://localhost:8000
       ISABELLE_MCP_LSP_TRANSPORT: stdio
 

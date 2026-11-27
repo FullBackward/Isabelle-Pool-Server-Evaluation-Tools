@@ -6,7 +6,8 @@ the smoke script calls it directly):
         [--ips-url http://127.0.0.1:8000 --ips-external]
 
 Writes ``<out>/<tool>/<heap>/k<k>/rep<rep>/{samples.jsonl,manifest.json}``.
-Run it from the repo root (the IPS server is started with cwd = repo root).
+The runner works in the repository root; the IPS server is started in the IPS checkout
+(``IPS_CHECKOUT``, evaluation/ips_checkout.py).
 """
 
 from __future__ import annotations
@@ -20,13 +21,15 @@ from typing import Any, Dict, List
 
 import yaml
 
+from evaluation.ips_checkout import ips_checkout
+
 from .drive_ips import IPSDriver
 from .phases import Cell, Driver, environment_block, run_cell
 from .sampler import Sampler
 from .workload import load_workload
 
 HERE = Path(__file__).resolve().parent.parent  # evaluation/memory_scaling
-REPO_ROOT = HERE.parent.parent
+REPO_ROOT = HERE.parent.parent  # this repository
 
 
 def load_config(path: str) -> Dict[str, Any]:
@@ -50,7 +53,7 @@ def make_driver(
             env={k: str(v) for k, v in (ips.get("env") or {}).items()},
             ready_timeout_s=float(ips.get("ready_timeout_s", 300)),
             load_timeout_s=float(cfg["phases"].get("load_timeout_s", 900)),
-            repo_root=str(REPO_ROOT),
+            repo_root=str(ips_checkout()),
             scope=str(ips.get("scope", "auto")),
             memory_max=args.memory_max,
         )

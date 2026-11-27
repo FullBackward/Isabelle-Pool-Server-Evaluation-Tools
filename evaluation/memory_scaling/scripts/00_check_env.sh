@@ -35,7 +35,7 @@ for h in $(grep -E '^\s{2}[A-Za-z-]+:\s*\{ks' "$HERE/config.yaml" | sed -E 's/^\
   if ls "$HEAPS_DIR"/*/"$h" >/dev/null 2>&1 || ls "$(isabelle getenv -b ISABELLE_HOME 2>/dev/null)"/heaps/*/"$h" >/dev/null 2>&1; then pass "heap $h present"; else fail "heap $h missing (scripts/01_build_heaps.sh)"; fi
 done
 # python side
-"$PY" -c "import yaml, httpx, client.async_client" 2>/dev/null && pass "python deps (pyyaml, httpx, client)" || fail "python deps: pip install -e '.[eval]' -e ./client (PYTHON=$PYTHON)"
+"$PY" -c "import yaml, httpx, client.async_client" 2>/dev/null && pass "python deps (pyyaml, httpx, client)" || fail "python deps: the repository's README.md, Setup (the IPS client from the IPS checkout) (PYTHON=$PYTHON)"
 # kernel facts
 [ -r /proc/self/smaps_rollup ] && pass "smaps_rollup readable" || fail "no /proc/self/smaps_rollup (kernel too old?)"
 [ -f /sys/fs/cgroup/cgroup.controllers ] && pass "cgroup v2" || fail "cgroup v2 not mounted at /sys/fs/cgroup"
@@ -43,5 +43,7 @@ if command -v systemd-run >/dev/null 2>&1; then
   if systemd-run --user --scope --quiet true 2>/dev/null; then pass "systemd-run --user --scope works (IPS runs in its own scope)"; else fail "systemd-run --user --scope failed: enable a user manager (loginctl enable-linger \$USER; XDG_RUNTIME_DIR) — E1/E3 need it"; fi
 else fail "systemd-run not found — IPS cannot run in its own scope (its memory gate would count the competitor); install systemd or run E1 in Docker"; fi
 echo "repo: $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null) ($(git -C "$REPO" branch --show-current 2>/dev/null))"
+IPS="$(PYTHONPATH="$REPO" "$PY" -c 'from evaluation.ips_checkout import ips_checkout; print(ips_checkout())' 2>/dev/null)"
+echo "IPS checkout: $IPS: $(git -C "$IPS" rev-parse --short HEAD 2>/dev/null) ($(git -C "$IPS" branch --show-current 2>/dev/null))"
 echo "== $ok passed, $bad failed"
 [ "$bad" -eq 0 ]

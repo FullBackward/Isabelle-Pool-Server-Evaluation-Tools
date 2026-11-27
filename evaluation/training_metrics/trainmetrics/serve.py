@@ -10,14 +10,16 @@ import shlex
 import sys
 from typing import Any, Dict, List, Optional
 
-from . import EXPERIMENT_DIR, REPO_ROOT
+from evaluation.ips_checkout import ips_checkout
+
+from . import EXPERIMENT_DIR
 from .replay import BUDGET_MAX_S
 
 
 def server_env(env: Dict[str, Any]) -> Dict[str, str]:
     """The server's environment from the config, with a relative
     ``ISABELLE_SERVER_LOG_DIR`` made absolute under the experiment directory
-    (the server runs from the repository root, the runner from here)."""
+    (the server runs in the IPS checkout, the runner from here)."""
     out = {k: str(v) for k, v in env.items()}
     log_dir = out.get("ISABELLE_SERVER_LOG_DIR")
     if log_dir and not os.path.isabs(log_dir):
@@ -57,6 +59,6 @@ def make_driver(
         env=server_env(ips.get("env") or {}),
         ready_timeout_s=float(ips.get("ready_timeout_s", 300)),
         load_timeout_s=BUDGET_MAX_S,
-        repo_root=str(REPO_ROOT),
+        repo_root=str(ips_checkout()),
         scope=str(ips.get("scope", "auto")),
     )

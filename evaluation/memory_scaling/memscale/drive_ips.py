@@ -65,7 +65,7 @@ class IPSDriver:  # pylint: disable=too-many-instance-attributes
         env: Optional[Dict[str, str]] = None,
         ready_timeout_s: float = 300.0,
         load_timeout_s: float = 900.0,
-        repo_root: Optional[str] = None,
+        repo_root: Optional[str] = None,  # the IPS checkout: the server's working directory
         scope: str = "auto",
         memory_max: Optional[str] = None,
     ) -> None:
@@ -147,7 +147,10 @@ class IPSDriver:  # pylint: disable=too-many-instance-attributes
                 )
             env = dict(os.environ)
             env.update(self.env)
-            log_dir = env.get("ISABELLE_SERVER_LOG_DIR", "results/ips-logs")
+            # absolute: the server runs in the IPS checkout (``repo_root``), the runner here,
+            # and both name the same folder
+            log_dir = os.path.abspath(env.get("ISABELLE_SERVER_LOG_DIR", "results/ips-logs"))
+            env["ISABELLE_SERVER_LOG_DIR"] = log_dir
             os.makedirs(log_dir, exist_ok=True)
             self.log_path = os.path.join(log_dir, "server.stdout.log")
             self.server_started_at = time.time()

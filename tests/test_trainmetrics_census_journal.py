@@ -21,7 +21,7 @@ from test_trainmetrics_census import (  # noqa: E402  # pylint: disable=wrong-im
 )
 from trainmetrics import census, census_journal, corpus  # noqa: E402
 
-KEY = {"census_version": 1, "corpus_sha": "c", "commit": "x", "ips_env": {}}
+KEY = {"census_version": 1, "corpus_sha": "c", "commit": "x", "ips_commit": "i", "ips_env": {}}
 
 
 def _files(tmp_path):
@@ -174,7 +174,15 @@ def test_no_file_is_kept_when_a_replay_could_change(tmp_path, monkeypatch):
         {},
         "no file kept from commit x: server/app/x.py changed",
     )
-    # more than the commit changed: nothing to keep, nothing to say
+    # the IPS checkout's commit is checked as well, in the IPS checkout
+    monkeypatch.setattr(census_journal, "replay_change", lambda old, new: None)
+    monkeypatch.setattr(
+        census_journal, "ips_replay_change", lambda old, new: "IPS server/app/x.py changed"
+    )
+    assert census_journal.load_unchanged(
+        journal, {**KEY, "commit": "y", "ips_commit": "j"}, files
+    ) == ({}, "no file kept from commit x, ips_commit i: IPS server/app/x.py changed")
+    # more than the commits changed: nothing to keep, nothing to say
     other = {**KEY, "commit": "y", "corpus_sha": "d"}
     assert census_journal.load_unchanged(journal, other, files) == ({}, None)
     assert census_journal.load_unchanged(tmp_path / "none", KEY, files) == ({}, None)
@@ -193,6 +201,11 @@ def test_replay_change_reads_the_definitions_not_their_layout():
     assert census_journal.replay_change(head, head) is None
     assert census_journal.replay_change("0" * 40, head).startswith("git cannot compare")
     assert census_journal.replay_change(None, head) == "no commit to compare"
+    ips_head = census_journal.ips_commit()
+    if ips_head is None:  # no IPS checkout with git
+        return
+    assert census_journal.ips_replay_change(ips_head, ips_head) is None
+    assert census_journal.ips_replay_change(None, ips_head) == "no IPS commit to compare"
 
 
 def test_resume_point(tmp_path, monkeypatch):

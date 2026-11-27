@@ -18,7 +18,7 @@ check() { if eval "$2" >/dev/null 2>&1; then echo "PASS $1"; ok=$((ok+1)); else 
 heap_present() {  # the heap file in the user or the system heap directory
   $ISABELLE env bash -c "ls \"\$ISABELLE_HEAPS\"/*/$HEAP \"\$ISABELLE_HEAPS_SYSTEM\"/*/$HEAP 2>/dev/null" | grep -q .
 }
-check "python $PY" "\"$PY\" -c 'import httpx, yaml'" "pip install -e '.[mcp,eval]' -e ./client"
+check "python $PY" "\"$PY\" -c 'import httpx, yaml, client.async_client'" "the repository's README.md, Setup (the IPS client from the IPS checkout)"
 check "package imports" "\"$PY\" -c 'import trainmetrics.census, client.async_client, memscale.sampler'" "run from a full checkout"
 check "corpus prepared" "ls \"$HERE/results/corpus/processed\"/*.thy" "run scripts/00a_prepare_corpus.sh (builds it from this Isabelle's src/HOL/Analysis)"
 check "isabelle ($ISABELLE)" "$ISABELLE version" "export PATH=\$HOME/Isabelle2026-RC2/bin:\$PATH (or /opt/isabelle/bin)"

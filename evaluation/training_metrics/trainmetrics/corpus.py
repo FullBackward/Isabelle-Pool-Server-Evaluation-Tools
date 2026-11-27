@@ -5,6 +5,7 @@ of files to workers (plan D2: every W sees the same multiset of files)."""
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Dict, List, Optional, Sequence
 
 from . import REPO_ROOT  # noqa: F401  (sets sys.path for the splitter)
 
+from evaluation.ips_checkout import ips_checkout  # isort: skip  # pylint: disable=wrong-import-order
 from evaluation.scripts.theory_splitter import (  # isort: skip  # pylint: disable=wrong-import-order
     extract_imports,
     split_theory,
@@ -85,11 +87,12 @@ def load_corpus(
 
 
 def load_paths(paths: Sequence[str]) -> List[CorpusFile]:
-    """Explicit theory files (relative to the repository root), in the given
-    order; used by the local smoke corpus."""
+    """Explicit theory files (relative to the repository root; ``$IPS_CHECKOUT``
+    names the IPS checkout), in the given order; used by the local smoke corpus."""
+    ips_checkout()  # sets $IPS_CHECKOUT for the expansion
     out: List[CorpusFile] = []
     for p in paths:
-        path = Path(p)
+        path = Path(os.path.expandvars(p))
         if not path.is_absolute():
             path = REPO_ROOT / path
         cf = load_file(path)

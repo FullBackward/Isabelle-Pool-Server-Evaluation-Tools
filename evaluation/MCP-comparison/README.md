@@ -2,8 +2,8 @@
 
 This directory compares Isabelle MCP servers on the same set of `.thy` problems:
 
-1. **Isabelle Pool Server MCP** (`run_isabelle_pool_server.py`) — this repo (chunk-centric MCP)
-2. **Isabelle Pool Server LSP MCP** (`run_isabelle_pool_server_lsp.py`) — this repo (file-sync LSP-like MCP)
+1. **Isabelle Pool Server MCP** (`run_isabelle_pool_server.py`) — IPS's chunk-centric MCP, started from the IPS checkout (`$IPS_CHECKOUT`)
+2. **Isabelle Pool Server LSP MCP** (`run_isabelle_pool_server_lsp.py`) — IPS's file-sync LSP-like MCP, from the same checkout
 3. **Isabelle-MCP** (`run_isabelle_mcp.py`) — `~/GitHub/Isabelle-MCP`
 4. **AutoCorrode I/Q** (`run_autocorrode_iq.py`) — `~/GitHub/AutoCorrode`
 
@@ -145,11 +145,10 @@ is shown as `(legacy)`: no run identity, the arbiter's rule unknown (see the per
 
 ### Python dependencies
 
-From the repo root:
-
-```bash
-pip install -e ".[mcp,eval]" -e ./client   # mcp + httpx + openai + pyyaml (pyproject.toml extras)
-```
+Install as in the repository's `README.md` ("Setup"): IPS's client and server package from the IPS
+checkout, then this repository (`pip install -e ".[dev]"`: mcp, httpx, openai, pyyaml). The two IPS
+MCP servers run from the IPS checkout (`PYTHONPATH: $IPS_CHECKOUT` in `config.yaml`;
+`IPS_CHECKOUT` defaults to `../Isabelle-Pool-Server` beside this repository).
 
 ### Environment variables
 
@@ -205,6 +204,8 @@ budgets:
 mcp_servers:
   isabelle_pool_server:
     command: [python, -m, mcp_servers.stepwise.app]
+    env:
+      PYTHONPATH: $IPS_CHECKOUT         # the IPS checkout the MCP server runs from
   isabelle_mcp:
     command: [docker, exec, -i, isabelle-eval, isabelle-mcp]   # container mode
   autocorrode_iq:
@@ -258,10 +259,10 @@ for the product-playbook comparison.
 
 ### 1. Isabelle Pool Server
 
-Start the Isabelle Pool Server first:
+Start the Isabelle Pool Server first (in the IPS checkout; or its container, `docker compose up -d` there):
 
 ```bash
-python -m server.app.main
+cd "$IPS_CHECKOUT" && python -m server.app.main
 ```
 
 Then run:
@@ -280,7 +281,7 @@ per attempt is `isabelle_open(file_path)`; the verdict is the same neutral
 arbiter on the final file state.
 
 ```bash
-python -m server.app.main   # the LSP MCP talks to the same HTTP server
+(cd "$IPS_CHECKOUT" && python -m server.app.main)   # the LSP MCP talks to the same HTTP server
 python evaluation/MCP-comparison/run_isabelle_pool_server_lsp.py --thy-dir evaluation/MCP-comparison/problems --repeats 10
 ```
 

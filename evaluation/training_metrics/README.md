@@ -19,8 +19,9 @@ Ubuntu server; if the two differ, this README is right.
 ## 0. Prerequisites (the server)
 
 - The memory-scaling setup (`../memory_scaling/SERVER_GUIDE.md` §3): IPS native, Isabelle2026-RC2 at
-  `/opt/isabelle` (or `~/Isabelle2026-RC2`), the HOL-Analysis heap, PIDE MCP as an Isabelle component, the venv
-  with `pip install -e ".[mcp,eval]" -e ./client`.
+  `/opt/isabelle` (or `~/Isabelle2026-RC2`), the HOL-Analysis heap, PIDE MCP as an Isabelle component, this
+  repository's venv with the IPS packages (the repository's `README.md`, "Setup"); the cells start the IPS server
+  in the IPS checkout (`IPS_CHECKOUT`, default `../Isabelle-Pool-Server`).
 - Nothing else running Isabelle on the host. 128 GB, 32 cores (W = 32 sits on the server's default backend executor,
   `min(32, cpu_count + 4)`; every cell records it).
 - Every IPS cell starts its own server with `config.yaml`'s `ips.env` (`ISABELLE_POOL_SIZE=40`,
@@ -180,9 +181,11 @@ Ubuntu server; if the two differ, this README is right.
 ## 5. The local container (development only)
 
 The Mac's IPS container has no HOL-Analysis heap (owner, 2026-10-22: never build it locally). Every script takes
-`--local-smoke` (three Main-only theories on the HOL heap, `config.yaml` `local_smoke`) and `--ips-external` (the
-container's running server), e.g. inside the container:
-`cd /app/evaluation/training_metrics && PYTHON=python scripts/02_smoke.sh --local`. Take `LIVE_LOCK` in the impl
+`--local-smoke` (three Main-only theories on the HOL heap, `config.yaml` `local_smoke`; one of them is the IPS
+checkout's `examples/mcp_lsp_demo.thy`) and `--ips-external` (the container's running server). Run it from the host
+against the container's server, or inside the container with this repository mounted by the repository's
+`compose.evaluation.yml`: `cd /evaluation/evaluation/training_metrics && PYTHON=python scripts/02_smoke.sh --local`
+(the repository's `README.md`, "Running against the IPS container"). Take `LIVE_LOCK` in the impl
 folder around live runs on the shared container.
 
 ## 6. Outputs

@@ -70,7 +70,7 @@ def test_load_paths_and_the_local_smoke_files_split():
         [
             "evaluation/memory_scaling/workloads/CTL.thy",
             "evaluation/Server_Concurrency.thy",
-            "examples/mcp_lsp_demo.thy",
+            "$IPS_CHECKOUT/examples/mcp_lsp_demo.thy",  # a file of the IPS checkout
         ]
     )
     assert [f.stem for f in files] == ["CTL", "Server_Concurrency", "mcp_lsp_demo"]

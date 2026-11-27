@@ -1,7 +1,11 @@
-"""Load harness configuration from config.yaml / config.local.yaml / env."""
+"""Load harness configuration from config.yaml / config.local.yaml / env.
+
+``$IPS_CHECKOUT`` in a launch's ``env`` is the IPS checkout (evaluation/ips_checkout.py): the
+IPS MCP servers run from there."""
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -9,8 +13,12 @@ from typing import Any
 import yaml
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[2]  # evaluation/
 HARNESS_DIR = REPO_ROOT / "MCP-comparison"
+if str(REPO_ROOT.parent) not in sys.path:  # this repository, for evaluation.ips_checkout
+    sys.path.insert(0, str(REPO_ROOT.parent))
+
+from evaluation.ips_checkout import ips_checkout  # noqa: E402  pylint: disable=wrong-import-position
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -92,6 +100,7 @@ class Config:
 
 def load() -> Config:
     data = load_raw()
+    ips_checkout()  # sets $IPS_CHECKOUT for the launch env below
     model = ModelConfig(**data["model"])
     budgets = BudgetsConfig(**data["budgets"])
     paths_cfg = data["paths"]

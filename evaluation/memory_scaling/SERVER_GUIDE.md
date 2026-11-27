@@ -25,7 +25,7 @@ user scope, the limit does not apply and the result is not valid.
 
 1. Clone the repository and go into it:
    ```bash
-   git clone <this repository> ~/Isabelle-Pool-Server
+   git clone <the IPS repository> ~/Isabelle-Pool-Server
    cd ~/Isabelle-Pool-Server
    git checkout Impl-memory-robustness
    ```
@@ -35,10 +35,13 @@ user scope, the limit does not apply and the result is not valid.
    ```
    This installs Isabelle2026-RC2 in `/opt/isabelle`, makes the Python environment, and registers
    the IPS component.
-3. Activate the Python environment and install the packages:
+3. Clone the evaluation repository beside the IPS checkout, make its Python environment and
+   install the packages (`IPS_CHECKOUT` defaults to `../Isabelle-Pool-Server`):
    ```bash
-   source .venv/bin/activate
-   pip install -e ".[mcp,eval]" -e ./client
+   git clone <the evaluation repository> ~/Isabelle-Pool-Server-evaluation
+   cd ~/Isabelle-Pool-Server-evaluation
+   python3 -m venv .venv && source .venv/bin/activate
+   pip install -e ../Isabelle-Pool-Server/client -e "../Isabelle-Pool-Server[mcp]" -e ".[dev]"
    export PATH=/opt/isabelle/bin:$PATH
    ```
 4. Install PIDE MCP as an Isabelle component. Use the same Isabelle and the same user:
@@ -60,7 +63,7 @@ experiment records the cap.
 NOTE: A new shell (a new login, a new tmux window) does not have the Python environment. Activate it
 again in each new shell before you run a script:
 ```bash
-cd ~/Isabelle-Pool-Server && source .venv/bin/activate && export PATH=/opt/isabelle/bin:$PATH
+cd ~/Isabelle-Pool-Server-evaluation && source .venv/bin/activate && export PATH=/opt/isabelle/bin:$PATH
 ```
 If Isabelle is in your home directory, use `$HOME/Isabelle2026-RC2/bin` in place of `/opt/isabelle/bin`.
 

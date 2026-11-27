@@ -24,13 +24,13 @@ Make sure that the server has these items before you start:
 
 ## 3. Prepare the shell
 
-1. Go to the repository:
+1. Go to the evaluation repository (the IPS checkout is beside it, `~/Isabelle-Pool-Server`):
    ```bash
-   cd ~/Isabelle-Pool-Server
+   cd ~/Isabelle-Pool-Server-evaluation
    ```
-2. Get the latest version of the branch:
+2. Get the latest version of both repositories:
    ```bash
-   git pull
+   git pull && git -C ../Isabelle-Pool-Server pull
    ```
 3. Activate the Python environment:
    ```bash

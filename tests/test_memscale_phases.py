@@ -203,6 +203,7 @@ def test_environment_block_has_the_appendix_fields():
         "isabelle_version",
         "isabelle_id",
         "ips_commit",
+        "evaluation_commit",
     } <= set(env)
 
 

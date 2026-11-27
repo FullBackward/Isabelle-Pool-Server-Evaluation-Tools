@@ -31,7 +31,7 @@ mcp_servers:
   isabelle_pool_server:
     command: [python, -m, mcp_servers.stepwise.app]
     env:
-      PYTHONPATH: /path/to/Isabelle-Pool-Server
+      PYTHONPATH: $IPS_CHECKOUT   # the IPS checkout (evaluation/ips_checkout.py)
       ISABELLE_MCP_SERVER_URL: http://localhost:8000
 
   isabelle_mcp:

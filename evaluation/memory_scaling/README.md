@@ -29,10 +29,13 @@ Outputs: `results/<tool>/<heap>/k<k>/rep<r>/{manifest.json, samples.jsonl}` (too
 ## 1. Install (once, ~30 min + heap builds)
 
 ```bash
-# Isabelle + IPS (native), from a fresh clone of this repository on the server
-git clone <this repo> ~/Isabelle-Pool-Server && cd ~/Isabelle-Pool-Server && git checkout <branch>
+# Isabelle + IPS (native), from a fresh clone of the IPS repository on the server
+git clone <the IPS repository> ~/Isabelle-Pool-Server && cd ~/Isabelle-Pool-Server && git checkout <branch>
 ./deploy/native_setup.sh --system          # Isabelle2026-RC2 to /opt/isabelle, .venv, IPS component, ML heap cap
-source .venv/bin/activate && pip install -e ".[mcp,eval]" -e ./client
+# this repository beside it (IPS_CHECKOUT defaults to ../Isabelle-Pool-Server)
+git clone <this repository> ~/Isabelle-Pool-Server-evaluation && cd ~/Isabelle-Pool-Server-evaluation
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ../Isabelle-Pool-Server/client -e "../Isabelle-Pool-Server[mcp]" -e ".[dev]"
 export PATH=/opt/isabelle/bin:$PATH
 # PIDE MCP as an Isabelle component (same install, same user)
 git clone https://github.com/kappelmann/isabelle-pide-mcp ~/isabelle-pide-mcp   # branch main (RC2)
@@ -43,8 +46,8 @@ isabelle pide_mcp -?                        # builds the jar once, prints its us
 The ML heap cap IPS writes into `~/.isabelle/Isabelle2026-RC2/etc/settings` (`ML_OPTIONS … --maxheap`)
 applies to every `poly` of both tools — that is intended (same cap for both) and recorded.
 
-Every new shell needs the environment again before any script: `source .venv/bin/activate` in the
-repo root and Isabelle's `bin` on `PATH` (`/opt/isabelle/bin`, or `$HOME/Isabelle2026-RC2/bin` for a
+Every new shell needs the environment again before any script: `source .venv/bin/activate` in this
+repository's root and Isabelle's `bin` on `PATH` (`/opt/isabelle/bin`, or `$HOME/Isabelle2026-RC2/bin` for a
 home-directory install without sudo).
 
 ## 2. Check the environment

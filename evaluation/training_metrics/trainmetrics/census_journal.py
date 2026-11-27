@@ -3,11 +3,12 @@ census keeps every file it finished, and a block that runs long shows.
 
 ``files.jsonl`` beside ``census.json``: a first line with the run's key, then
 one replay record per finished file, written when the file is done. A rerun
-with the same key (census version, corpus, code commit, ``ips.env``, field,
-budget) continues after them. A key that differs only in the commit keeps each
-file whose blocks did not change, when the commits between change nothing a
-replay runs (D16, :func:`load_unchanged`; ``--keep-unchanged`` keeps them
-whatever the commits change, D17); any other key starts again. A file whose
+with the same key (census version, corpus, the code commits of this repository
+and of the IPS checkout, ``ips.env``, field, budget) continues after them. A key
+that differs only in the commits keeps each file whose blocks did not change,
+when the commits between change nothing a replay runs (D16,
+:func:`load_unchanged`; ``--keep-unchanged`` keeps them whatever the commits
+change, D17); any other key starts again. A file whose
 acquire or header failed carries no blocks and is run again.
 """
 
@@ -20,6 +21,8 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from evaluation.ips_checkout import ips_checkout
+
 from . import REPO_ROOT
 from .corpus import CorpusFile, corpus_sha
 from .replay import BlockRecord, ReplayRecord
@@ -28,10 +31,10 @@ JOURNAL = "files.jsonl"
 SLOW_BLOCK_S = 120.0  # a block at least this long gets a progress line
 # D16: what a replay runs. A commit that changes none of these paths and none of
 # these definitions replays an unchanged file as before (the blocks themselves
-# are compared file by file, so the rest of the splitter may change)
+# are compared file by file, so the rest of the splitter may change); the IPS
+# server and client are paths of the IPS checkout
+IPS_REPLAY_PATHS = ("server", "client")
 REPLAY_PATHS = (
-    "server",
-    "client",
     "evaluation/memory_scaling/memscale/drive_ips.py",
     "evaluation/training_metrics/config.yaml",
     "evaluation/training_metrics/trainmetrics/replay.py",
@@ -54,11 +57,12 @@ REPLAY_DEFS = {
 }
 
 
-def _git(*args: str) -> Optional[str]:
-    """The output of a git command in the repository (None when it fails)."""
+def _git(*args: str, repo: Optional[Path] = None) -> Optional[str]:
+    """The output of a git command in this repository, or in ``repo`` (None when
+    it fails)."""
     try:
         res = subprocess.run(
-            ["git", "-C", str(REPO_ROOT), *args],
+            ["git", "-C", str(repo or REPO_ROOT), *args],
             capture_output=True,
             text=True,
             timeout=30,
@@ -70,8 +74,13 @@ def _git(*args: str) -> Optional[str]:
 
 
 def git_commit() -> Optional[str]:
-    """HEAD of the repository (None without git)."""
+    """HEAD of this repository (None without git)."""
     return (_git("rev-parse", "HEAD") or "").strip() or None
+
+
+def ips_commit() -> Optional[str]:
+    """HEAD of the IPS checkout (None without git)."""
+    return (_git("rev-parse", "HEAD", repo=ips_checkout()) or "").strip() or None
 
 
 def _defs(source: str, names: Sequence[str]) -> Dict[str, str]:
@@ -113,6 +122,24 @@ def replay_change(old: Optional[str], new: Optional[str]) -> Optional[str]:
         if not same:
             return f"{path} changed ({', '.join(names)})"
     return None
+
+
+def ips_replay_change(old: Optional[str], new: Optional[str]) -> Optional[str]:
+    """None when the IPS checkout's commits ``old`` .. ``new`` change nothing a
+    replay runs (``IPS_REPLAY_PATHS``), else what changed or why git cannot tell."""
+    if not old or not new:
+        return "no IPS commit to compare"
+    paths = _git("diff", "--name-only", old, new, "--", *IPS_REPLAY_PATHS, repo=ips_checkout())
+    if paths is None:
+        return f"git cannot compare IPS {old[:7]} with {new[:7]}"
+    if paths.split():
+        return f"IPS {paths.split()[0]} changed"
+    return None
+
+
+def _code_change(name: str, old: Optional[str], new: Optional[str]) -> Optional[str]:
+    """What the commits of key entry ``name`` change that a replay runs."""
+    return replay_change(old, new) if name == "commit" else ips_replay_change(old, new)
 
 
 def record_from_dict(d: Dict[str, Any]) -> ReplayRecord:
@@ -170,23 +197,26 @@ def load_unchanged(
     override: bool = False,
 ) -> Tuple[Dict[str, ReplayRecord], Optional[str]]:
     """D16 (owner, 2026-10-25: a splitter fix must not replay the whole
-    corpus): an earlier run whose key differs only in the commit keeps each
-    finished file whose blocks are unchanged, when :func:`replay_change` finds
-    nothing between the commits, or whatever it finds with ``override`` (D17,
-    owner: a change the owner knows a replay does not run, such as removed
-    dead code). (stem -> record, the line that says so); ``({}, None)`` when
-    the key differs in more than the commit."""
+    corpus): an earlier run whose key differs only in the commits (this
+    repository's ``commit``, the IPS checkout's ``ips_commit``) keeps each
+    finished file whose blocks are unchanged, when :func:`replay_change` and
+    :func:`ips_replay_change` find nothing between the commits, or whatever they
+    find with ``override`` (D17, owner: a change the owner knows a replay does
+    not run, such as removed dead code). (stem -> record, the line that says
+    so); ``({}, None)`` when the key differs in more than the commits."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
         head = _head_key(lines)
     except (OSError, ValueError, TypeError, AttributeError):
         return {}, None
-    if not head or sorted(k for k in key if head.get(k) != key[k]) != ["commit"]:
+    changed = sorted(k for k in key if head.get(k) != key[k]) if head else []
+    if not changed or set(changed) - {"commit", "ips_commit"}:
         return {}, None
-    old, new = head.get("commit"), key.get("commit")
-    why = replay_change(old, new)
+    changes = [(name, head.get(name), key.get(name)) for name in changed]
+    why = "; ".join(w for w in (_code_change(*c) for c in changes) if w) or None
     if why and not override:
-        return {}, f"no file kept from commit {str(old)[:7]}: {why}"
+        olds = ", ".join(f"{name} {str(old)[:7]}" for name, old, _ in changes)
+        return {}, f"no file kept from {olds}: {why}"
     shas = {cf.stem: cf.block_sha for cf in files}
     try:
         done = {
@@ -196,7 +226,7 @@ def load_unchanged(
         }
     except (ValueError, TypeError) as exc:
         return {}, f"no file kept: unreadable journal ({type(exc).__name__})"
-    commits = f"commit {str(old)[:7]} -> {str(new)[:7]}"
+    commits = ", ".join(f"{name} {str(old)[:7]} -> {str(new)[:7]}" for name, old, new in changes)
     return done, (
         (
             f"--keep-unchanged: {commits} ({why}) is taken to change nothing "
@@ -288,6 +318,7 @@ def journal_key(
         "census_version": version,
         "corpus_sha": corpus_sha(files),
         "commit": git_commit(),
+        "ips_commit": ips_commit(),
         "ips_env": dict((cfg.get("ips") or {}).get("env") or {}),
         "field": field,
         "budget_s": budget_s,

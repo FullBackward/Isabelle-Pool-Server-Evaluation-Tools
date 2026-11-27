@@ -4,8 +4,9 @@ the HOL-Analysis corpus. Deterministic, no LLM. Imports ``client`` and
 ``memscale`` only, never server code.
 
 The one place the import path is set (plan review S8): the repository root (for
-``client`` and ``evaluation.scripts.theory_splitter``) and
+``evaluation.scripts.theory_splitter`` and ``evaluation.ips_checkout``) and
 ``evaluation/memory_scaling`` (for ``memscale``) are put on ``sys.path`` here.
+``client`` is IPS's, installed from the IPS checkout (README.md).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 EXPERIMENT_DIR = PACKAGE_DIR.parent  # evaluation/training_metrics
-REPO_ROOT = EXPERIMENT_DIR.parents[1]
+REPO_ROOT = EXPERIMENT_DIR.parents[1]  # this repository
 MEMSCALE_DIR = REPO_ROOT / "evaluation" / "memory_scaling"
 
 for _p in (REPO_ROOT, MEMSCALE_DIR):
