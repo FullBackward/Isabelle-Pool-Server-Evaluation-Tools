@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "isabelle-pool-server-evaluation"
+name = "isabelle-pool-server-evaluation-tools"
 version = "0.1.0"
 description = "Benchmarks, harnesses and experiments of the Isabelle Pool Server: the MCP comparison, memory scaling, training metrics."
 requires-python = ">=3.10"

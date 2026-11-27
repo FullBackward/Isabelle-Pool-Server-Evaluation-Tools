@@ -3,14 +3,14 @@
 # the training-metrics results folder writable, and names the container's IPS checkout (/app).
 # Use it with IPS's compose file, from the IPS checkout (README.md, "Running against the IPS
 # container"):
-#   docker compose -f docker-compose.yml -f ../Isabelle-Pool-Server-evaluation/compose.evaluation.yml \
+#   docker compose -f docker-compose.yml -f ../Isabelle-Pool-Server-Evaluation-Tools/compose.evaluation.yml \
 #     up -d isabelle-pool-server
 # Compose resolves relative paths against the first file's folder (the IPS checkout), so this
 # repository is named by IPS_EVALUATION, by default the folder beside the checkout.
 services:
   isabelle-pool-server:
     volumes:
-      - ${IPS_EVALUATION:-../Isabelle-Pool-Server-evaluation}:/evaluation:ro
-      - ${IPS_EVALUATION:-../Isabelle-Pool-Server-evaluation}/evaluation/training_metrics/results:/evaluation/evaluation/training_metrics/results
+      - ${IPS_EVALUATION:-../Isabelle-Pool-Server-Evaluation-Tools}:/evaluation:ro
+      - ${IPS_EVALUATION:-../Isabelle-Pool-Server-Evaluation-Tools}/evaluation/training_metrics/results:/evaluation/evaluation/training_metrics/results
     environment:
       - IPS_CHECKOUT=/app

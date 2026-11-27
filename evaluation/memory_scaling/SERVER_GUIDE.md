@@ -38,8 +38,8 @@ user scope, the limit does not apply and the result is not valid.
 3. Clone the evaluation repository beside the IPS checkout, make its Python environment and
    install the packages (`IPS_CHECKOUT` defaults to `../Isabelle-Pool-Server`):
    ```bash
-   git clone <the evaluation repository> ~/Isabelle-Pool-Server-evaluation
-   cd ~/Isabelle-Pool-Server-evaluation
+   git clone https://github.com/FullBackward/Isabelle-Pool-Server-Evaluation-Tools.git ~/Isabelle-Pool-Server-Evaluation-Tools
+   cd ~/Isabelle-Pool-Server-Evaluation-Tools
    python3 -m venv .venv && source .venv/bin/activate
    pip install -e ../Isabelle-Pool-Server/client -e "../Isabelle-Pool-Server[mcp]" -e ".[dev]"
    export PATH=/opt/isabelle/bin:$PATH
@@ -63,7 +63,7 @@ experiment records the cap.
 NOTE: A new shell (a new login, a new tmux window) does not have the Python environment. Activate it
 again in each new shell before you run a script:
 ```bash
-cd ~/Isabelle-Pool-Server-evaluation && source .venv/bin/activate && export PATH=/opt/isabelle/bin:$PATH
+cd ~/Isabelle-Pool-Server-Evaluation-Tools && source .venv/bin/activate && export PATH=/opt/isabelle/bin:$PATH
 ```
 If Isabelle is in your home directory, use `$HOME/Isabelle2026-RC2/bin` in place of `/opt/isabelle/bin`.
 

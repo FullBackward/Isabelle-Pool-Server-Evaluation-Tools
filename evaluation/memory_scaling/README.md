@@ -33,7 +33,7 @@ Outputs: `results/<tool>/<heap>/k<k>/rep<r>/{manifest.json, samples.jsonl}` (too
 git clone <the IPS repository> ~/Isabelle-Pool-Server && cd ~/Isabelle-Pool-Server && git checkout <branch>
 ./deploy/native_setup.sh --system          # Isabelle2026-RC2 to /opt/isabelle, .venv, IPS component, ML heap cap
 # this repository beside it (IPS_CHECKOUT defaults to ../Isabelle-Pool-Server)
-git clone <this repository> ~/Isabelle-Pool-Server-evaluation && cd ~/Isabelle-Pool-Server-evaluation
+git clone https://github.com/FullBackward/Isabelle-Pool-Server-Evaluation-Tools.git ~/Isabelle-Pool-Server-Evaluation-Tools && cd ~/Isabelle-Pool-Server-Evaluation-Tools
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ../Isabelle-Pool-Server/client -e "../Isabelle-Pool-Server[mcp]" -e ".[dev]"
 export PATH=/opt/isabelle/bin:$PATH

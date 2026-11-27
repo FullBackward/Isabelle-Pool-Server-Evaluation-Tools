@@ -26,7 +26,7 @@ Make sure that the server has these items before you start:
 
 1. Go to the evaluation repository (the IPS checkout is beside it, `~/Isabelle-Pool-Server`):
    ```bash
-   cd ~/Isabelle-Pool-Server-evaluation
+   cd ~/Isabelle-Pool-Server-Evaluation-Tools
    ```
 2. Get the latest version of both repositories:
    ```bash

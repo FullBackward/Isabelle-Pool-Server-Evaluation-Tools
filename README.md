@@ -53,7 +53,8 @@ Python 3.10 or later (IPS's container uses 3.12). Install the IPS packages from 
 then this repository:
 
 ```bash
-cd Isabelle-Pool-Server-evaluation
+git clone https://github.com/FullBackward/Isabelle-Pool-Server-Evaluation-Tools.git
+cd Isabelle-Pool-Server-Evaluation-Tools
 python -m venv .venv && source .venv/bin/activate
 IPS="${IPS_CHECKOUT:-../Isabelle-Pool-Server}"
 pip install -e "$IPS/client"      # the IPS client (import name `client`)
@@ -103,7 +104,7 @@ the IPS container from IPS's `/app`. Two ways now:
 
    ```bash
    cd ../Isabelle-Pool-Server
-   docker compose -f docker-compose.yml -f ../Isabelle-Pool-Server-evaluation/compose.evaluation.yml \
+   docker compose -f docker-compose.yml -f ../Isabelle-Pool-Server-Evaluation-Tools/compose.evaluation.yml \
      up -d isabelle-pool-server
    docker compose exec isabelle-pool-server bash -lc \
      'cd /evaluation/evaluation/training_metrics && PYTHON=python scripts/02_smoke.sh --local'
