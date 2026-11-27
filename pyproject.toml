@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isabelle-pool-server-evaluation"
+version = "0.1.0"
+description = "Benchmarks, harnesses and experiments of the Isabelle Pool Server: the MCP comparison, memory scaling, training metrics."
+requires-python = ">=3.10"
+# The IPS client comes from an IPS checkout, by path or by a git URL at a commit (README.md,
+# "Setup"); it is named here by name only, so an install takes the one installed before it.
+dependencies = [
+    "isabelle-pool-server-client",
+    # runs_analysis.ipynb, the analysis plots
+    "pandas",
+    "matplotlib",
+    # the MCP comparison: the model client, the configs, the MCP stdio client
+    "openai",
+    "pyyaml",
+    "mcp>=1.14.1,<2",
+    "httpx",
+]
+
+[project.optional-dependencies]
+# IPS's server package, from the same checkout: the tests that drive its FastAPI app in-process,
+# the experiments that start an IPS server, the MCP servers the comparison starts.
+ips = ["isabelle-pool-server[mcp]"]
+dev = ["pytest", "isabelle-pool-server[mcp]"]
+
+# Nothing to install: the code runs from the checkout (each harness sets its import path).
+[tool.setuptools]
+packages = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ""
+
+[tool.pylint.main]
+ignore-paths = [".*venv"]
+disable = ["import-error", "line-too-long"]
+
+[tool.mypy]
+disable_error_code = ["import-untyped"]
+strict = true
+
+[tool.isort]
+profile = "black"
+
+[tool.black]
+line-length = 88

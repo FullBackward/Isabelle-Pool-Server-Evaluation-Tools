@@ -1,0 +1,53 @@
+# The MCP comparison's model API key and I/Q token: never tracked (they were never in this
+# repository's history either)
+**/MCP-comparison/deepseek_api.txt
+**/MCP-comparison/iq_token.txt
+
+# The MCP comparison's transcripts and final files
+**/MCP-comparison/runs/**
+
+# Corpora and external checkouts: data, not tracked
+**/qIsabelle/**
+**/HOL_corpus/**/*.thy
+**/HOL_corpus/**/*.ML
+**/HOL_corpus/**/**/
+**/miniF2F/**
+
+# memory-scaling experiment outputs (samples are large; the .gitkeep keeps the folder)
+evaluation/memory_scaling/results/*
+!evaluation/memory_scaling/results/.gitkeep
+evaluation/memory_scaling/results/runner-logs/
+evaluation/memory_scaling/results/ips-logs/
+evaluation/memory_scaling/results/pide-logs/
+# memscale's default server log folder (the runner works in the repository root)
+/results/ips-logs/
+evaluation/training_metrics/results/*
+!evaluation/training_metrics/results/.gitkeep
+
+# Scratch and timing files (as in IPS)
+**/*(temp)
+**/*(temp)/
+**/*(temp).*
+**/*timings*.*
+
+# Python, environments, tools
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv
+venv/
+.env
+.mypy_cache/
+.pytest_cache/
+.ipynb_checkpoints
+*.log
+*.log.*
+logs/
+
+# Editors, OS, agents' local notes
+.DS_Store
+.vscode/
+.idea/
+.metals/
+.claude
+claude-work/
